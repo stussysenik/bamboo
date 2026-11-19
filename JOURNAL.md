@@ -20,3 +20,5 @@
 - Grove popup built: one stalk per tab, height from tab age, ghost slots for spare capacity
 - Cap counter click cycles 3–7; dev fixture renders popup outside extension context
 - Popup visually verified in headless Chrome at `/tmp/bamboo-popup-settled.png`
+- Hold page built: five-stalk SVG grove, `cap / cap`, single close button
+- Hold page visually verified in headless Chrome at `/tmp/bamboo-hold.png`
