@@ -15,3 +15,5 @@
 - Hard block picked over focus lock and background suppression (smallest state machine)
 - Scaffold committed: MV3 manifest, icons, README, design doc finalized
 - Owner's `IDEA.md` read and left untouched — manual file, hands-off
+- Cap enforcement added: global across windows, hold-page redirect, serialized burst handling
+- Hold tabs excluded from the count so blocking cannot feed itself
