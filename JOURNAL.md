@@ -34,3 +34,4 @@
 - Non-destructive design drafted at `docs/superpowers/specs/2026-11-20-bamboo-nondestructive-design.md` — enforcement only on tab creation, intended URL saved before hold, hold page offers `Open anyway` and `Close tab`
 - Export/import added to the design: session JSON owned by the user, auto-snapshot before a hold, no new manifest permission
 - Chrome docs checked: `chrome.windows` needs no extra permission, `tabs` already covers URL and title
+- Access path closed: popup toolbar icon is the single entry point; footer holds `Export`, `Import`, `Restore last snapshot`, and a status line — the auto-snapshot had no user-facing restore until now

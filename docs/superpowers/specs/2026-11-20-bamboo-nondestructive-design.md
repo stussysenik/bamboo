@@ -71,7 +71,12 @@ discretion.
 
 ## Export and import
 
-Popup footer gains `Export` and `Import` commands and a one-line status.
+The popup is the single entry point: click the Bamboo toolbar icon, then a footer command. No menu, settings screen, or keyboard shortcut.
+
+- `Export` — downloads the session JSON to the Downloads folder
+- `Import` — opens a file picker, then rebuilds windows from the chosen JSON
+- `Restore last snapshot` — reopens `storage.local.snapshot` with the same importer, no file picker; this is the access path for the automatic safety net written before a hold redirect
+- A one-line status under the grove reports the result of the last command
 
 Export shape:
 
@@ -101,7 +106,7 @@ Export shape:
 
 - `background.js` — replace the enforcement web with `onCreated`-only capture and hold; keep cap default and stalk bookkeeping
 - `hold.html` / `hold.js` — saved-hostname line, `Open anyway` and `Close tab`
-- `popup.html` / `popup.js` — over-cap rendering (`6 / 5` with six stalks), export/import commands, status line
+- `popup.html` / `popup.js` — over-cap rendering (`6 / 5` with six stalks), export/import/restore commands, status line
 - `manifest.json` — no new permissions
 - `README.md` — document non-destructive behavior and export/import
 - `2026-11-19-bamboo-design.md` — mark the hard-block choice superseded
