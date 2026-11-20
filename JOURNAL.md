@@ -30,3 +30,7 @@
 - First test showed 2 hold tabs — Chrome's launch tab counts toward the cap, so 6 created tabs made cap+2; test expectation was wrong, not `background.js`
 - End-to-end verdict 1 PASS — extension installed, Bamboo service worker live, default cap 5 in storage, 1 of 6 tabs redirected to `hold.html`, 5 left open
 - Hold page capture from the running extension at `/tmp/bamboo-e2e-hold.png` — grove, `5 / 5`, `CAP REACHED`, close button all render
+- Owner reported real tab loss on install — root cause is `tabs.update(url)` on pre-existing tabs, fired by install and tab events
+- Non-destructive design drafted at `docs/superpowers/specs/2026-11-20-bamboo-nondestructive-design.md` — enforcement only on tab creation, intended URL saved before hold, hold page offers `Open anyway` and `Close tab`
+- Export/import added to the design: session JSON owned by the user, auto-snapshot before a hold, no new manifest permission
+- Chrome docs checked: `chrome.windows` needs no extra permission, `tabs` already covers URL and title
