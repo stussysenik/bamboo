@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bamboo — Style Study (still)</title>
+<style>
+  :root {
+    --paper: #f3efe3;
+    --paper-deep: #e6dfcb;
+    --ink: #1d2a20;
+    --muted: #83907d;
+    --hairline: #c9d0bd;
+    --stem-dark: #3f5f3c;
+    --stem-mid: #6a9250;
+    --stem-light: #92b56a;
+    --leaf: #8aa862;
+    --display: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --body: ui-rounded, "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 30px 20px 44px;
+    color: var(--ink); font-family: var(--body);
+    background-color: var(--paper);
+    background-image: repeating-linear-gradient(90deg, rgba(29,42,32,0.016) 0 1px, transparent 1px 4px),
+      radial-gradient(90% 70% at 50% 110%, var(--paper-deep), transparent 72%);
+  }
+  h1 {
+    margin: 0 0 4px; font-family: var(--display); font-size: 13px;
+    font-weight: 500; letter-spacing: 0.26em; text-transform: uppercase;
+  }
+  .sub {
+    margin: 0 0 22px; color: var(--muted); font-family: var(--mono);
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+  }
+  .styles {
+    display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; justify-content: center;
+  }
+  .styles button {
+    padding: 8px 16px; border: 1px solid var(--hairline); border-radius: 3px;
+    background: transparent; color: var(--muted); font-family: var(--mono);
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    cursor: pointer; transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+  .styles button:hover { border-color: var(--ink); color: var(--ink); }
+  .styles button.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .stage {
+    width: min(720px, 94vw);
+    border: 1px solid var(--hairline); border-radius: 4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(230,223,203,0.25));
+    overflow: hidden;
+  }
+  canvas { display: block; width: 100%; height: auto; }
+  .caption {
+    margin-top: 14px; max-width: min(720px, 94vw); text-align: center;
+    color: var(--muted); font-family: var(--display); font-style: italic;
+    font-size: 13px; line-height: 1.6;
+  }
+  @media (prefers-reduced-motion: reduce) { .styles button { transition: none; } }
+</style>
+</head>
+<body>
+  <h1>Bamboo</h1>
+  <p class="sub">Style study — still, no motion</p>
+
+  <nav class="styles" id="styles">
+    <button data-style="segmented" class="active">Segmented</button>
+    <button data-style="flat">Flat</button>
+    <button data-style="ink">Ink</button>
+    <button data-style="wire">Wire</button>
+  </nav>
+
+  <div class="stage">
+    <canvas id="grove"></canvas>
+  </div>
+
+  <p class="caption" id="caption"></p>
+
+<script>
+(() => {
+  "use strict";
+
+  const C = {
+    paper: "#f3efe3", ink: "#1d2a20", muted: "#83907d", hairline: "#c9d0bd",
+    stemDark: "#3f5f3c", stemMid: "#6a9250", stemLight: "#92b56a",
+    leaf: "#8aa862", leafAlt: "#92b56a", node: "#2f4a2d",
+  };
+
+  const canvas = document.getElementById("grove");
+  const ctx = canvas.getContext("2d");
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let W = 0, H = 0, groundY = 0;
+  const hashStyle = (location.hash.match(/#style=(\w+)/) || [])[1];
+  let style = ["segmented", "flat", "ink", "wire"].includes(hashStyle) ? hashStyle : "segmented";
+
+  const CAPTIONS = {
+    segmented: "Segmented — culms with node rings and tapered internodes; reads as real bamboo at small size.",
+    flat: "Flat — the current SVG look: a rounded gradient band with simple leaf blades.",
+    ink: "Ink — sumi-e wash in monochrome; quiet, editorial, most like a book illustration.",
+    wire: "Wire — the barest line: spine, node ticks, and leaf outlines only.",
+  };
+
+  // deterministic grove: x fraction, height fraction, width, static lean (radians), depth
+  const SPEC = [
+    { x: 0.10, h: 0.60, w: 7,  lean: -0.05, back: true },
+    { x: 0.20, h: 0.86, w: 10, lean: 0.06,  back: false },
+    { x: 0.32, h: 0.70, w: 8,  lean: -0.03, back: true },
+    { x: 0.42, h: 0.95, w: 11, lean: 0.02,  back: false },
+    { x: 0.55, h: 0.78, w: 9,  lean: -0.07, back: false },
+    { x: 0.66, h: 0.90, w: 10, lean: 0.05,  back: false },
+    { x: 0.78, h: 0.64, w: 7,  lean: -0.04, back: true },
+    { x: 0.88, h: 0.82, w: 9,  lean: 0.08,  back: false },
+  ];
+
+  // deterministic pseudo-random per leaf
+  function rnd(seed) {
+    let s = seed;
+    return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  function buildStalks() {
+    return SPEC.map((s, i) => {
+      const r = rnd(1000 + i * 77);
+      const leaves = [];
+      const n = 3 + Math.floor(r() * 4);
+      for (let k = 0; k < n; k++) {
+        leaves.push({
+          t: 0.42 + r() * 0.56,
+          side: r() > 0.5 ? 1 : -1,
+          len: 16 + r() * 22,
+          wid: 4 + r() * 3,
+          base: r() * 0.5 - 0.25,
+        });
+      }
+      return { xFrac: s.x, hFrac: s.h, w: s.w, lean: s.lean, back: s.back, leaves, x: 0, height: 0 };
+    });
+  }
+  let stalks = buildStalks();
+
+  function layout() {
+    for (const s of stalks) { s.x = s.xFrac * W; s.height = s.hFrac * (groundY - 20); }
+  }
+
+  function resize() {
+    const cssW = canvas.parentElement.clientWidth;
+    const cssH = Math.round(cssW * 0.62);
+    canvas.style.height = cssH + "px";
+    canvas.width = Math.round(cssW * DPR);
+    canvas.height = Math.round(cssH * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    W = cssW; H = cssH; groundY = H - 34;
+    layout();
+    render();
+  }
+
+  // ---------- geometry ----------
+  function spine(stalk) {
+    const pts = [];
+    const segs = 26;
+    const segLen = stalk.height / segs;
+    let x = stalk.x, y = groundY;
+    for (let i = 0; i <= segs; i++) {
+      pts.push({ x, y, t: i / segs });
+      if (i < segs) {
+        const tMid = (i + 0.5) / segs;
+        const bend = stalk.lean * Math.pow(tMid, 1.45) * 3; // gentle static arch
+        const dir = -Math.PI / 2 + bend;
+        x += Math.cos(dir) * segLen;
+        y += Math.sin(dir) * segLen;
+      }
+    }
+    return pts;
+  }
+
+  function normalAt(pts, i) {
+    const q = pts[Math.min(i + 1, pts.length - 1)];
+    const o = pts[Math.max(i - 1, 0)];
+    const dx = q.x - o.x, dy = q.y - o.y;
+    const l = Math.hypot(dx, dy) || 1;
+    return { nx: -dy / l, ny: dx / l };
+  }
+
+  // ---------- drawing ----------
+  function stemGradient(a, b, width, st) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const l = Math.hypot(dx, dy) || 1;
+    const ux = -dy / l, uy = dx / l;
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const g = ctx.createLinearGradient(
+      cx - ux * width, cy - uy * width, cx + ux * width, cy + uy * width);
+    if (st === "ink") {
+      g.addColorStop(0, "rgba(29,42,32,0.85)");
+      g.addColorStop(0.5, "rgba(29,42,32,0.35)");
+      g.addColorStop(1, "rgba(29,42,32,0.12)");
+    } else {
+      g.addColorStop(0, C.stemDark); g.addColorStop(0.42, C.stemMid);
+      g.addColorStop(0.55, C.stemLight); g.addColorStop(0.72, C.stemMid);
+      g.addColorStop(1, C.stemDark);
+    }
+    return g;
+  }
+
+  function drawStemBand(pts, widthAt, st, alpha) {
+    const left = [], right = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const { nx, ny } = normalAt(pts, i);
+      const w = widthAt(p.t) / 2;
+      left.push({ x: p.x + nx * w, y: p.y + ny * w });
+      right.push({ x: p.x - nx * w, y: p.y - ny * w });
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+    ctx.closePath();
+    ctx.fillStyle = stemGradient(pts[0], pts[pts.length - 1], widthAt(0.5), st);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawNodes(pts, widthAt, st, alpha) {
+    const segs = pts.length - 1;
+    const step = Math.max(3, Math.round(segs / 5));
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = st === "ink" ? "rgba(29,42,32,0.5)" : C.node;
+    ctx.lineWidth = 1.4; ctx.lineCap = "round";
+    for (let i = step; i < pts.length - 1; i += step) {
+      const p = pts[i];
+      const { nx, ny } = normalAt(pts, i);
+      const w = widthAt(p.t) / 2 + 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x + nx * w, p.y + ny * w);
+      ctx.lineTo(p.x - nx * w, p.y - ny * w);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLeaf(x, y, angle, len, wid, color, alpha, midrib) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y); ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.35, -wid, len, -wid * 0.15);
+    ctx.quadraticCurveTo(len * 0.4, wid * 0.9, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    if (midrib) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.5, wid * 0.1, len, -wid * 0.15);
+      ctx.strokeStyle = "rgba(29,42,32,0.35)"; ctx.lineWidth = 0.7; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLeaves(stalk, pts, st, alpha) {
+    for (const leaf of stalk.leaves) {
+      const idx = Math.round(leaf.t * (pts.length - 1));
+      const p = pts[idx];
+      const bend = stalk.lean * Math.pow(leaf.t, 1.45) * 3;
+      const ang = -Math.PI / 2 + bend + leaf.side * (0.9 + leaf.base);
+      const len = leaf.len * (stalk.height / 200) * (st === "ink" ? 1.15 : 1);
+      const col = st === "ink" ? "rgba(29,42,32,0.55)" : (leaf.side > 0 ? C.leaf : C.leafAlt);
+      drawLeaf(p.x, p.y, ang, len, leaf.wid, col, alpha, st !== "wire");
+    }
+  }
+
+  function drawGround() {
+    ctx.save();
+    ctx.strokeStyle = C.hairline; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(12, groundY + 0.5); ctx.lineTo(W - 12, groundY + 0.5); ctx.stroke();
+    const g = ctx.createLinearGradient(0, groundY, 0, groundY + 22);
+    g.addColorStop(0, "rgba(29,42,32,0.10)"); g.addColorStop(1, "rgba(29,42,32,0)");
+    ctx.fillStyle = g; ctx.fillRect(12, groundY, W - 24, 22);
+    ctx.restore();
+  }
+
+  function renderStalk(stalk) {
+    const pts = spine(stalk);
+    const alpha = stalk.back ? 0.45 : 1;
+    const widthAt = (t) => (stalk.w * (stalk.back ? 0.8 : 1)) * (1 - t * 0.45) + 1.5;
+
+    if (style === "wire") {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      const step = Math.max(4, Math.round((pts.length - 1) / 5));
+      ctx.lineWidth = 1;
+      for (let i = step; i < pts.length - 1; i += step) {
+        ctx.beginPath(); ctx.moveTo(pts[i].x - 4, pts[i].y); ctx.lineTo(pts[i].x + 4, pts[i].y); ctx.stroke();
+      }
+      ctx.restore();
+      drawLeaves(stalk, pts, style, alpha * 0.8);
+      return;
+    }
+
+    drawStemBand(pts, widthAt, style, alpha);
+    if (style === "segmented" || style === "flat") drawNodes(pts, widthAt, style, alpha);
+    drawLeaves(stalk, pts, style, alpha);
+
+    if (style === "ink") {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.25;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const w = widthAt(pts[i].t) * 0.28;
+        if (i === 0) ctx.moveTo(pts[i].x - w, pts[i].y); else ctx.lineTo(pts[i].x - w, pts[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    drawGround();
+    const ordered = [...stalks].sort((a, b) => (a.back === b.back) ? 0 : (a.back ? -1 : 1));
+    for (const s of ordered) renderStalk(s);
+    document.getElementById("caption").textContent = CAPTIONS[style];
+  }
+
+  // ---------- style switching (static re-render, no motion) ----------
+  document.getElementById("styles").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-style]");
+    if (!btn) return;
+    style = btn.dataset.style;
+    document.querySelectorAll("#styles button").forEach((b) =>
+      b.classList.toggle("active", b === btn));
+    render();
+  });
+
+  document.querySelectorAll("#styles button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.style === style));
+
+  window.addEventListener("resize", resize);
+  resize();
+})();
+</script>
+</body>
+</html>
