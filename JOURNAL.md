@@ -35,3 +35,12 @@
 - Export/import added to the design: session JSON owned by the user, auto-snapshot before a hold, no new manifest permission
 - Chrome docs checked: `chrome.windows` needs no extra permission, `tabs` already covers URL and title
 - Access path closed: popup toolbar icon is the single entry point; footer holds `Export`, `Import`, `Restore last snapshot`, and a status line — the auto-snapshot had no user-facing restore until now
+
+## 2026-12-06
+
+- Owner picked Segmented from the four-style study and authorized commit + push this turn
+- `hold.js` ported the mock geometry: 8-stalk `SPEC`, static spine arch, tapered culm bands, node rings every 5 of 26 segments, seeded leaves with midribs
+- Production SVG structure and the `#stem` gradient kept; `hold.html` and `hold.css` untouched
+- Popup grove left as-is this pass — its CSS stalks already carry node rings; matching the mock there is a later fork
+- Before/after captures at `/private/var/folders/3k/srd3hkwx14v758g291s_7_n40000gn/T/opencode/hold-before.png` and `hold-after.png`
+- Style study committed under `docs/mocks/2026-12-05-bamboo-physics/` as the record of the port source
